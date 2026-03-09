@@ -125,6 +125,7 @@
         .btn-hint { background: linear-gradient(135deg, #38bdf8, #1d4ed8); color: white; box-shadow: 0 4px 0 #1e40af; }
         
         button:active { transform: translateY(3px); box-shadow: none; }
+        button:disabled { background: #475569; cursor: not-allowed; box-shadow: none; opacity: 0.7; }
 
         .hint-section {
             background: rgba(56, 189, 248, 0.1);
@@ -168,6 +169,16 @@
             justify-content: space-between;
             padding: 10px;
             border-bottom: 1px solid #1e293b;
+            align-items: center;
+        }
+
+        .score-badge {
+            background: var(--gold);
+            color: black;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.9rem;
         }
     </style>
 </head>
@@ -186,22 +197,22 @@
         <h2 id="levelTitle" style="color: var(--gold); margin: 0;"></h2>
         <div class="math-box" id="questionBox"></div>
         <input id="answerInput" type="text" placeholder="Formula jawapan (cth: x^3-2x+5)">
-        <button class="btn-main" onclick="submitAnswer()">SERANG (HANTAR)</button>
+        <button id="submitBtn" class="btn-main" onclick="submitAnswer()">SERANG (HANTAR)</button>
         <button class="btn-hint" onclick="toggleHint()">BANTUAN HERO</button>
         <div class="hint-section" id="hintBox"></div>
         <div class="message" id="statusMessage"></div>
     </div>
 
     <div id="finish-screen" style="display:none">
-        <div class="victory-title">VICTORY!</div>
+        <div class="victory-title">TAMAT!</div>
         <h2 style="color: #fff; margin-top: 15px;">MISI SELESAI!</h2>
-        <p id="finalScoreText" style="font-size: 1.1rem;"></p>
+        <p id="finalScoreText" style="font-size: 1.3rem; color: var(--gold); font-weight: bold;"></p>
         <button class="btn-main" onclick="location.reload()">MAIN SEMULA</button>
     </div>
 </div>
 
 <div id="leaderboard">
-    <h3 style="color: var(--gold); border-bottom: 1px solid #334155; padding-bottom: 10px;">TOP LEGENDS</h3>
+    <h3 style="color: var(--gold); border-bottom: 1px solid #334155; padding-bottom: 10px;">TOP 10 LEGENDS</h3>
     <div id="boardList">
         <p style="color: #64748b;">Memuatkan data arena...</p>
     </div>
@@ -216,7 +227,6 @@
         appId: "1:674496394742:web:66157f59baf2614a6e83d7"
     };
 
-    // Initialize Firebase safely
     let db = null;
     let auth = null;
     let isFirebaseActive = false;
@@ -314,6 +324,7 @@
     ];
 
     let currentLevel = 0;
+    let correctCount = 0;
     let currentPlayer = "";
 
     function showGame() {
@@ -349,35 +360,41 @@
         document.getElementById("answerInput").value = "";
         document.getElementById("statusMessage").innerText = "";
         document.getElementById("hintBox").style.display = "none";
+        document.getElementById("submitBtn").disabled = false;
         if (window.MathJax) MathJax.typesetPromise();
     }
 
     function submitAnswer() {
         const input = document.getElementById("answerInput");
+        const submitBtn = document.getElementById("submitBtn");
         const userAns = input.value.toLowerCase().replace(/\s/g, '');
         const correctAns = levels[currentLevel].answer.toLowerCase().replace(/\s/g, '');
 
+        submitBtn.disabled = true; // Elakkan spam klik
+
         if (userAns === correctAns) {
             playSynth('correct');
+            correctCount++;
             document.getElementById("statusMessage").style.color = "var(--success)";
             document.getElementById("statusMessage").innerText = "🌟 TEPAT! MARA KE HADAPAN!";
-            
-            currentLevel++;
-            if (currentLevel >= levels.length) {
-                setTimeout(finishGame, 1000);
-            } else {
-                setTimeout(() => {
-                    playSynth('whoosh');
-                    loadLevel();
-                }, 1300);
-            }
         } else {
             playSynth('wrong');
             if ("vibrate" in navigator) navigator.vibrate(200);
             input.classList.add("shake");
             setTimeout(() => input.classList.remove("shake"), 500);
             document.getElementById("statusMessage").style.color = "var(--danger)";
-            document.getElementById("statusMessage").innerText = "❌ DATA TIDAK PADAN! CUBA LAGI.";
+            document.getElementById("statusMessage").innerText = "❌ SALAH! DATA TETAP DIHANTAR.";
+        }
+
+        // Teruskan misi selepas 1.5 saat walaupun salah
+        currentLevel++;
+        if (currentLevel >= levels.length) {
+            setTimeout(finishGame, 1500);
+        } else {
+            setTimeout(() => {
+                playSynth('whoosh');
+                loadLevel();
+            }, 1500);
         }
     }
 
@@ -386,10 +403,12 @@
         
         const scoreData = {
             name: currentPlayer,
+            score: correctCount,
+            total: levels.length,
             timestamp: Date.now()
         };
 
-        // Simpan ke Firebase jika aktif
+        // Simpan ke Firebase
         if (isFirebaseActive && db) {
             try {
                 db.ref('leaderboard').push(scoreData);
@@ -398,7 +417,7 @@
             }
         }
 
-        // Simpan ke LocalStorage sebagai sandaran
+        // Simpan ke LocalStorage
         let localScores = JSON.parse(localStorage.getItem('localLeaderboard') || "[]");
         localScores.push(scoreData);
         localStorage.setItem('localLeaderboard', JSON.stringify(localScores));
@@ -407,7 +426,7 @@
 
         document.getElementById("game-screen").style.display = "none";
         document.getElementById("finish-screen").style.display = "block";
-        document.getElementById("finalScoreText").innerText = `Ejen ${currentPlayer}, anda telah berjaya menamatkan semua misi arena!`;
+        document.getElementById("finalScoreText").innerText = `Ejen ${currentPlayer}, Skor anda: ${correctCount} / ${levels.length}`;
     }
 
     function updateLeaderboardDisplay(firebaseData = null) {
@@ -416,21 +435,24 @@
         
         let allResults = [];
         
-        // Gabungkan data Firebase (jika ada) dan data Tempatan
         if (firebaseData) {
             Object.values(firebaseData).forEach(d => allResults.push(d));
         }
         
         let localScores = JSON.parse(localStorage.getItem('localLeaderboard') || "[]");
         localScores.forEach(d => {
-            // Elakkan duplikasi jika nama dan masa sama (mudah)
             if (!allResults.find(r => r.timestamp === d.timestamp && r.name === d.name)) {
                 allResults.push(d);
             }
         });
 
-        // Susun mengikut masa terbaru
-        allResults.sort((a, b) => b.timestamp - a.timestamp);
+        // KRITERIA RANKING: Skor Tertinggi dahulu, kemudian Masa Terbaru
+        allResults.sort((a, b) => {
+            if (b.score !== a.score) {
+                return b.score - a.score;
+            }
+            return b.timestamp - a.timestamp;
+        });
         
         const top10 = allResults.slice(0, 10);
 
@@ -444,7 +466,7 @@
             div.className = "list-item";
             div.innerHTML = `
                 <span><b style="color:var(--gold)">#${i+1}</b> ${data.name || 'Ejen Misteri'}</span>
-                <span style="color:#64748b; font-size:0.8rem">Selesai</span>
+                <span class="score-badge">${data.score || 0} / ${data.total || 3}</span>
             `;
             listContainer.appendChild(div);
         });
@@ -457,13 +479,12 @@
         if (window.MathJax) MathJax.typesetPromise();
     }
 
-    // Pendengar Leaderboard Real-time
     if (isFirebaseActive && db) {
-        db.ref('leaderboard').limitToLast(20).on('value', (snapshot) => {
+        db.ref('leaderboard').on('value', (snapshot) => {
             updateLeaderboardDisplay(snapshot.val());
         }, (err) => {
             console.warn("Leaderboard fetch failed:", err);
-            updateLeaderboardDisplay(); // Guna data tempatan jika gagal
+            updateLeaderboardDisplay();
         });
     } else {
         updateLeaderboardDisplay();
