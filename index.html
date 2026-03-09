@@ -1,280 +1,473 @@
 <!DOCTYPE html>
-<html>
+<html lang="ms">
 <head>
-<meta charset="UTF-8">
-<title>Mission Calculus Escape</title>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <title>Misi Pengamiran: Persamaan Lengkung</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<style>
+    <!-- MathJax untuk paparan formula matematik yang kemas -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script type="text/javascript" id="MathJax-script" async
+        src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+    </script>
 
-body{
-font-family:Arial, sans-serif;
-background:#0f172a;
-color:white;
-text-align:center;
-margin:0;
-padding:20px;
-}
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 
-.container{
-max-width:600px;
-margin:auto;
-background:#1e293b;
-padding:25px;
-border-radius:12px;
-box-shadow:0 0 15px rgba(0,0,0,0.4);
-}
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --gold: #fbbf24;
+            --primary: #38bdf8;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --text-white: #f8fafc;
+        }
 
-h1{
-font-size:28px;
-margin-bottom:10px;
-}
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            color: var(--text-white);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
 
-button{
-padding:12px;
-margin-top:10px;
-font-size:18px;
-border:none;
-border-radius:8px;
-background:#22c55e;
-color:white;
-width:100%;
-cursor:pointer;
-}
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(12px);
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 0 40px rgba(56, 189, 248, 0.2);
+            text-align: center;
+            border: 2px solid rgba(251, 191, 36, 0.3);
+            margin-top: 20px;
+        }
 
-button:hover{
-background:#16a34a;
-}
+        h1 {
+            color: var(--gold);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(251, 191, 36, 0.5);
+            margin-bottom: 25px;
+        }
 
-input{
-padding:12px;
-font-size:18px;
-width:100%;
-margin-top:10px;
-border-radius:6px;
-border:none;
-}
+        .math-box {
+            font-size: 22px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 25px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border-left: 6px solid var(--gold);
+            text-align: left;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+        }
 
-#leaderboard{
-margin-top:10px;
-font-size:16px;
-}
+        input {
+            width: 100%;
+            padding: 16px;
+            font-size: 18px;
+            border-radius: 12px;
+            border: 2px solid #334155;
+            background: #0f172a;
+            color: white;
+            text-align: center;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+            box-sizing: border-box;
+        }
 
-footer{
-margin-top:30px;
-font-size:14px;
-color:#cbd5f5;
-}
+        input:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
 
-@media (max-width:600px){
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            border-color: var(--danger) !important;
+        }
 
-h1{
-font-size:22px;
-}
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
 
-button{
-font-size:16px;
-}
+        button {
+            width: 100%;
+            padding: 16px;
+            margin-top: 10px;
+            font-size: 16px;
+            font-weight: 800;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
 
-}
+        .btn-main { background: linear-gradient(135deg, #fbbf24, #d97706); color: #020617; box-shadow: 0 4px 0 #92400e; }
+        .btn-hint { background: linear-gradient(135deg, #38bdf8, #1d4ed8); color: white; box-shadow: 0 4px 0 #1e40af; }
+        
+        button:active { transform: translateY(3px); box-shadow: none; }
 
-</style>
+        .hint-section {
+            background: rgba(56, 189, 248, 0.1);
+            padding: 15px;
+            border-radius: 12px;
+            margin-top: 15px;
+            display: none;
+            border: 1px dashed var(--primary);
+            text-align: left;
+            font-size: 0.95rem;
+        }
+
+        .message {
+            margin-top: 20px;
+            font-weight: 900;
+            font-size: 1.5rem;
+            min-height: 35px;
+            text-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+
+        #leaderboard {
+            margin-top: 30px;
+            width: 100%;
+            max-width: 600px;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+
+        .victory-title {
+            font-size: 4rem;
+            color: var(--gold);
+            font-weight: 900;
+            text-shadow: 0 0 30px var(--gold);
+            font-style: italic;
+        }
+
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #1e293b;
+        }
+    </style>
 </head>
-
 <body>
 
 <div class="container">
+    <h1>🏆 LIGA KALKULUS</h1>
 
-<h1>Mission Calculus Escape</h1>
+    <div id="start-screen">
+        <p style="font-size: 1.1rem; margin-bottom: 20px;">Ejen Bijak, masukkan ID anda untuk memulakan misi!</p>
+        <input id="playerName" type="text" placeholder="Nama Anda..." autocomplete="off">
+        <button class="btn-main" onclick="startGame()">MASUK ARENA</button>
+    </div>
 
-<div id="start">
+    <div id="game-screen" style="display:none">
+        <h2 id="levelTitle" style="color: var(--gold); margin: 0;"></h2>
+        <div class="math-box" id="questionBox"></div>
+        <input id="answerInput" type="text" placeholder="Formula jawapan (cth: x^3-2x+5)">
+        <button class="btn-main" onclick="submitAnswer()">SERANG (HANTAR)</button>
+        <button class="btn-hint" onclick="toggleHint()">BANTUAN HERO</button>
+        <div class="hint-section" id="hintBox"></div>
+        <div class="message" id="statusMessage"></div>
+    </div>
 
-<input id="playerName" placeholder="Masukkan nama anda">
-<button onclick="startGame()">Start Mission</button>
-
+    <div id="finish-screen" style="display:none">
+        <div class="victory-title">VICTORY!</div>
+        <h2 style="color: #fff; margin-top: 15px;">MISI SELESAI!</h2>
+        <p id="finalScoreText" style="font-size: 1.1rem;"></p>
+        <button class="btn-main" onclick="location.reload()">MAIN SEMULA</button>
+    </div>
 </div>
 
-<div id="game" style="display:none">
-
-<h2 id="levelTitle"></h2>
-<p id="question"></p>
-
-<input id="answer" placeholder="Jawapan anda">
-<button onclick="submitAnswer()">Submit</button>
-
-<p id="message"></p>
-
+<div id="leaderboard">
+    <h3 style="color: var(--gold); border-bottom: 1px solid #334155; padding-bottom: 10px;">TOP LEGENDS</h3>
+    <div id="boardList">
+        <p style="color: #64748b;">Memuatkan data arena...</p>
+    </div>
 </div>
-
-<div id="finish" style="display:none">
-
-<h2>Mission Complete</h2>
-<p id="finalScore"></p>
-
-<h3>Leaderboard</h3>
-<div id="leaderboard"></div>
-
-</div>
-
-</div>
-
-<footer>
-Aplikasi ini dihasilkan oleh <b>Cikgu Anis</b> – Kolej Vokasional Kajang
-</footer>
-
-<!-- SOUND -->
-
-<audio id="correctSound">
-<source src="https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3">
-</audio>
-
-<audio id="wrongSound">
-<source src="https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3">
-</audio>
-
-<audio id="winSound">
-<source src="https://assets.mixkit.co/sfx/preview/mixkit-game-level-completed-2059.mp3">
-</audio>
 
 <script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCtXEaVUfNLDQbeskXw-3EJ9KXUDynoBv8",
+        authDomain: "missioncalculusgame.firebaseapp.com",
+        databaseURL: "https://missioncalculusgame-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "missioncalculusgame",
+        appId: "1:674496394742:web:66157f59baf2614a6e83d7"
+    };
 
-const levels = [
+    // Initialize Firebase safely
+    let db = null;
+    let auth = null;
+    let isFirebaseActive = false;
 
-{question:"Derivative of x² ?",answer:"2x"},
-{question:"Derivative of 3x² ?",answer:"6x"},
-{question:"Derivative of sin(x) ?",answer:"cos(x)"},
-{question:"Derivative of cos(x) ?",answer:"-sin(x)"},
-{question:"Integral of 2x dx ?",answer:"x^2"}
+    try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+        auth = firebase.auth();
+        isFirebaseActive = true;
+    } catch (e) {
+        console.warn("Firebase initialization failed:", e);
+        isFirebaseActive = false;
+    }
 
-]
+    let audioCtx = null;
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+    }
 
-let currentLevel=0
-let player=""
+    function playSynth(type) {
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
 
-function startGame(){
+        if (type === 'click') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } else if (type === 'correct') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.15);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+            osc.start(now);
+            osc.stop(now + 0.4);
+        } else if (type === 'wrong') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.linearRampToValueAtTime(50, now + 0.2);
+            gain.gain.setValueAtTime(0.2, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+        } else if (type === 'whoosh') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(100, now);
+            osc.frequency.exponentialRampToValueAtTime(1600, now + 0.3);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        } else if (type === 'victory') {
+            const chord = [523.25, 659.25, 783.99, 1046.50];
+            chord.forEach((freq, i) => {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.connect(g); g.connect(audioCtx.destination);
+                o.type = 'sine';
+                o.frequency.setValueAtTime(freq, now + (i * 0.1));
+                g.gain.setValueAtTime(0.2, now + (i * 0.1));
+                g.gain.exponentialRampToValueAtTime(0.01, now + (i * 0.1) + 0.8);
+                o.start(now + (i * 0.1));
+                o.stop(now + (i * 0.1) + 0.8);
+            });
+        }
+    }
 
-player=document.getElementById("playerName").value
+    const levels = [
+        { 
+            question: `$\\frac{dy}{dx} = 3x^2 - 4x$. Melalui titik $(1, 2)$. Cari persamaan $y$.`, 
+            answer: "x^3-2x^2+3", 
+            hint: "1. Kamirkan dy/dx untuk dapatkan $y = x^3 - 2x^2 + C$. <br>2. Masukkan $x=1, y=2$ untuk cari nilai C." 
+        },
+        { 
+            question: `$\\frac{dy}{dx} = 2x + 5$. Melalui titik $(0, 4)$. Cari persamaan $y$.`, 
+            answer: "x^2+5x+4", 
+            hint: "Apabila graf melalui titik $(0,4)$, ini bermakna pintasan-y (nilai C) adalah 4." 
+        },
+        { 
+            question: `$\\frac{dy}{dx} = 6x^2$. Melalui titik $(1, 5)$. Cari persamaan $y$.`, 
+            answer: "2x^3+3", 
+            hint: "Kamirkan $6x^2$ menjadi $2x^3 + C$. Kemudian selesaikan $2(1)^3 + C = 5$." 
+        }
+    ];
 
-if(player===""){
-alert("Sila masukkan nama")
-return
-}
+    let currentLevel = 0;
+    let currentPlayer = "";
 
-document.getElementById("start").style.display="none"
-document.getElementById("game").style.display="block"
+    function showGame() {
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("game-screen").style.display = "block";
+        loadLevel();
+    }
 
-loadLevel()
+    async function startGame() {
+        currentPlayer = document.getElementById("playerName").value.trim();
+        if (!currentPlayer) return alert("Ejen, sila masukkan nama anda!");
 
-}
+        initAudio();
+        playSynth('click');
 
-function loadLevel(){
+        if (isFirebaseActive && auth) {
+            try {
+                await auth.signInAnonymously();
+                showGame();
+            } catch (err) {
+                console.warn("Auth failed, starting in local mode:", err);
+                showGame();
+            }
+        } else {
+            showGame();
+        }
+    }
 
-document.getElementById("levelTitle").innerText="Level "+(currentLevel+1)
-document.getElementById("question").innerText=levels[currentLevel].question
-document.getElementById("answer").value=""
-document.getElementById("message").innerText=""
+    function loadLevel() {
+        const q = levels[currentLevel];
+        document.getElementById("levelTitle").innerText = "MISI " + (currentLevel + 1);
+        document.getElementById("questionBox").innerHTML = q.question;
+        document.getElementById("answerInput").value = "";
+        document.getElementById("statusMessage").innerText = "";
+        document.getElementById("hintBox").style.display = "none";
+        if (window.MathJax) MathJax.typesetPromise();
+    }
 
-}
+    function submitAnswer() {
+        const input = document.getElementById("answerInput");
+        const userAns = input.value.toLowerCase().replace(/\s/g, '');
+        const correctAns = levels[currentLevel].answer.toLowerCase().replace(/\s/g, '');
 
-function submitAnswer(){
+        if (userAns === correctAns) {
+            playSynth('correct');
+            document.getElementById("statusMessage").style.color = "var(--success)";
+            document.getElementById("statusMessage").innerText = "🌟 TEPAT! MARA KE HADAPAN!";
+            
+            currentLevel++;
+            if (currentLevel >= levels.length) {
+                setTimeout(finishGame, 1000);
+            } else {
+                setTimeout(() => {
+                    playSynth('whoosh');
+                    loadLevel();
+                }, 1300);
+            }
+        } else {
+            playSynth('wrong');
+            if ("vibrate" in navigator) navigator.vibrate(200);
+            input.classList.add("shake");
+            setTimeout(() => input.classList.remove("shake"), 500);
+            document.getElementById("statusMessage").style.color = "var(--danger)";
+            document.getElementById("statusMessage").innerText = "❌ DATA TIDAK PADAN! CUBA LAGI.";
+        }
+    }
 
-let ans=document.getElementById("answer").value
+    function finishGame() {
+        playSynth('victory');
+        
+        const scoreData = {
+            name: currentPlayer,
+            timestamp: Date.now()
+        };
 
-if(ans===levels[currentLevel].answer){
+        // Simpan ke Firebase jika aktif
+        if (isFirebaseActive && db) {
+            try {
+                db.ref('leaderboard').push(scoreData);
+            } catch (e) {
+                console.error("Gagal simpan skor ke Firebase:", e);
+            }
+        }
 
-document.getElementById("correctSound").play()
+        // Simpan ke LocalStorage sebagai sandaran
+        let localScores = JSON.parse(localStorage.getItem('localLeaderboard') || "[]");
+        localScores.push(scoreData);
+        localStorage.setItem('localLeaderboard', JSON.stringify(localScores));
+        
+        updateLeaderboardDisplay();
 
-currentLevel++
+        document.getElementById("game-screen").style.display = "none";
+        document.getElementById("finish-screen").style.display = "block";
+        document.getElementById("finalScoreText").innerText = `Ejen ${currentPlayer}, anda telah berjaya menamatkan semua misi arena!`;
+    }
 
-if(currentLevel>=levels.length){
+    function updateLeaderboardDisplay(firebaseData = null) {
+        const listContainer = document.getElementById("boardList");
+        listContainer.innerHTML = "";
+        
+        let allResults = [];
+        
+        // Gabungkan data Firebase (jika ada) dan data Tempatan
+        if (firebaseData) {
+            Object.values(firebaseData).forEach(d => allResults.push(d));
+        }
+        
+        let localScores = JSON.parse(localStorage.getItem('localLeaderboard') || "[]");
+        localScores.forEach(d => {
+            // Elakkan duplikasi jika nama dan masa sama (mudah)
+            if (!allResults.find(r => r.timestamp === d.timestamp && r.name === d.name)) {
+                allResults.push(d);
+            }
+        });
 
-finishGame()
+        // Susun mengikut masa terbaru
+        allResults.sort((a, b) => b.timestamp - a.timestamp);
+        
+        const top10 = allResults.slice(0, 10);
 
-}else{
+        if (top10.length === 0) {
+            listContainer.innerHTML = "<p style='color: #64748b;'>Tiada rekod lagi. Jadilah yang pertama!</p>";
+            return;
+        }
 
-document.getElementById("message").innerText="Betul! Teruskan ke level seterusnya."
-loadLevel()
+        top10.forEach((data, i) => {
+            const div = document.createElement("div");
+            div.className = "list-item";
+            div.innerHTML = `
+                <span><b style="color:var(--gold)">#${i+1}</b> ${data.name || 'Ejen Misteri'}</span>
+                <span style="color:#64748b; font-size:0.8rem">Selesai</span>
+            `;
+            listContainer.appendChild(div);
+        });
+    }
 
-}
+    function toggleHint() {
+        const h = document.getElementById("hintBox");
+        h.innerHTML = levels[currentLevel].hint;
+        h.style.display = h.style.display === "none" ? "block" : "none";
+        if (window.MathJax) MathJax.typesetPromise();
+    }
 
-}else{
-
-document.getElementById("wrongSound").play()
-document.getElementById("message").innerText="Jawapan salah. Cuba lagi."
-
-}
-
-}
-
-function finishGame(){
-
-document.getElementById("winSound").play()
-
-document.getElementById("game").style.display="none"
-document.getElementById("finish").style.display="block"
-
-let score=levels.length
-
-document.getElementById("finalScore").innerText="Score: "+score
-
-saveScore(player,score)
-loadLeaderboard()
-
-}
-
+    // Pendengar Leaderboard Real-time
+    if (isFirebaseActive && db) {
+        db.ref('leaderboard').limitToLast(20).on('value', (snapshot) => {
+            updateLeaderboardDisplay(snapshot.val());
+        }, (err) => {
+            console.warn("Leaderboard fetch failed:", err);
+            updateLeaderboardDisplay(); // Guna data tempatan jika gagal
+        });
+    } else {
+        updateLeaderboardDisplay();
+    }
 </script>
-
-<!-- FIREBASE -->
-
-<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
-
-<script>
-
-const firebaseConfig = {
-
- apiKey: "AIzaSyCtXEaVUfNLDQbeskXw-3EJ9KXUDynoBv8",
-  authDomain: "missioncalculusgame.firebaseapp.com",
-  databaseURL: "https://missioncalculusgame-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "missioncalculusgame",
-  storageBucket: "missioncalculusgame.firebasestorage.app",
-  messagingSenderId: "674496394742",
-  appId: "1:674496394742:web:66157f59baf2614a6e83d7"
-}
-
-firebase.initializeApp(firebaseConfig)
-
-const db=firebase.database()
-
-function saveScore(name,score){
-
-db.ref("leaderboard").push({
-name:name,
-score:score
-})
-
-}
-
-function loadLeaderboard(){
-
-db.ref("leaderboard").once("value",function(snapshot){
-
-let data=snapshot.val()
-let html=""
-
-for(let id in data){
-
-html+=data[id].name+" : "+data[id].score+"<br>"
-
-}
-
-document.getElementById("leaderboard").innerHTML=html
-
-})
-
-}
-
-</script>
-
 </body>
 </html>
