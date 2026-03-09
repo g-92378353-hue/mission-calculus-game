@@ -1,179 +1,279 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html>
 <head>
 <meta charset="UTF-8">
+<title>Mission Calculus Escape</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mission Calculus Escape Room</title>
+
 <style>
-/* ================== Global Style ================== */
+
 body{
-  margin:0;
-  padding:0 5%;
-  font-family: 'Orbitron', sans-serif;
-  text-align:center;
-  background:#0B0F1A;
-  color:white;
+font-family:Arial, sans-serif;
+background:#0f172a;
+color:white;
+text-align:center;
+margin:0;
+padding:20px;
 }
-h1, h2 {margin:10px 0;}
+
+.container{
+max-width:600px;
+margin:auto;
+background:#1e293b;
+padding:25px;
+border-radius:12px;
+box-shadow:0 0 15px rgba(0,0,0,0.4);
+}
+
+h1{
+font-size:28px;
+margin-bottom:10px;
+}
+
 button{
-  width:80%;
-  max-width:300px;
-  font-size:5vw;
-  margin:10px auto;
-  display:block;
-  padding:10px 0;
-  border:none;
-  border-radius:8px;
-  cursor:pointer;
-  background:#00E5FF;
-}
-button:hover{background:#7B61FF;}
-.correct{color:#00FF9C;}
-.wrong{color:#FF4D6D;}
-
-/* ================== Progress Bar ================== */
-#progress{
-  width:90%;
-  max-width:400px;
-  height:20px;
-  margin:15px auto;
-  background:#222;
-  border-radius:10px;
-}
-#progress-bar{
-  height:100%;
-  width:0%;
-  background:#00FF9C;
-  border-radius:10px;
+padding:12px;
+margin-top:10px;
+font-size:18px;
+border:none;
+border-radius:8px;
+background:#22c55e;
+color:white;
+width:100%;
+cursor:pointer;
 }
 
-/* ================== Leaderboard ================== */
+button:hover{
+background:#16a34a;
+}
+
+input{
+padding:12px;
+font-size:18px;
+width:100%;
+margin-top:10px;
+border-radius:6px;
+border:none;
+}
+
 #leaderboard{
-  max-height:300px;
-  overflow-y:auto;
-  margin:10px auto;
-  width:90%;
-  max-width:400px;
-  text-align:left;
+margin-top:10px;
+font-size:16px;
 }
-</style>
 
-<!-- Firebase SDK -->
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+footer{
+margin-top:30px;
+font-size:14px;
+color:#cbd5f5;
+}
+
+@media (max-width:600px){
+
+h1{
+font-size:22px;
+}
+
+button{
+font-size:16px;
+}
+
+}
+
+</style>
 </head>
+
 <body>
 
-<h1>Mission Calculus Escape Room</h1>
+<div class="container">
 
-<div id="game">
-  <div id="scoreboard">XP: <span id="score">0</span></div>
-  <div id="progress"><div id="progress-bar"></div></div>
-  <div id="question"></div>
-  <div id="options"></div>
-  <div id="feedback"></div>
+<h1>Mission Calculus Escape</h1>
+
+<div id="start">
+
+<input id="playerName" placeholder="Masukkan nama anda">
+<button onclick="startGame()">Start Mission</button>
+
 </div>
 
-<h2>Top 10 Players</h2>
+<div id="game" style="display:none">
+
+<h2 id="levelTitle"></h2>
+<p id="question"></p>
+
+<input id="answer" placeholder="Jawapan anda">
+<button onclick="submitAnswer()">Submit</button>
+
+<p id="message"></p>
+
+</div>
+
+<div id="finish" style="display:none">
+
+<h2>Mission Complete</h2>
+<p id="finalScore"></p>
+
+<h3>Leaderboard</h3>
 <div id="leaderboard"></div>
 
+</div>
+
+</div>
+
+<footer>
+Aplikasi ini dihasilkan oleh <b>Cikgu Anis</b> – Kolej Vokasional Kajang
+</footer>
+
+<!-- SOUND -->
+
+<audio id="correctSound">
+<source src="https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3">
+</audio>
+
+<audio id="wrongSound">
+<source src="https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3">
+</audio>
+
+<audio id="winSound">
+<source src="https://assets.mixkit.co/sfx/preview/mixkit-game-level-completed-2059.mp3">
+</audio>
+
 <script>
-// ================= Firebase Config =================
-// Ganti config di bawah dengan project awak sendiri
+
+const levels = [
+
+{question:"Derivative of x² ?",answer:"2x"},
+{question:"Derivative of 3x² ?",answer:"6x"},
+{question:"Derivative of sin(x) ?",answer:"cos(x)"},
+{question:"Derivative of cos(x) ?",answer:"-sin(x)"},
+{question:"Integral of 2x dx ?",answer:"x^2"}
+
+]
+
+let currentLevel=0
+let player=""
+
+function startGame(){
+
+player=document.getElementById("playerName").value
+
+if(player===""){
+alert("Sila masukkan nama")
+return
+}
+
+document.getElementById("start").style.display="none"
+document.getElementById("game").style.display="block"
+
+loadLevel()
+
+}
+
+function loadLevel(){
+
+document.getElementById("levelTitle").innerText="Level "+(currentLevel+1)
+document.getElementById("question").innerText=levels[currentLevel].question
+document.getElementById("answer").value=""
+document.getElementById("message").innerText=""
+
+}
+
+function submitAnswer(){
+
+let ans=document.getElementById("answer").value
+
+if(ans===levels[currentLevel].answer){
+
+document.getElementById("correctSound").play()
+
+currentLevel++
+
+if(currentLevel>=levels.length){
+
+finishGame()
+
+}else{
+
+document.getElementById("message").innerText="Betul! Teruskan ke level seterusnya."
+loadLevel()
+
+}
+
+}else{
+
+document.getElementById("wrongSound").play()
+document.getElementById("message").innerText="Jawapan salah. Cuba lagi."
+
+}
+
+}
+
+function finishGame(){
+
+document.getElementById("winSound").play()
+
+document.getElementById("game").style.display="none"
+document.getElementById("finish").style.display="block"
+
+let score=levels.length
+
+document.getElementById("finalScore").innerText="Score: "+score
+
+saveScore(player,score)
+loadLeaderboard()
+
+}
+
+</script>
+
+<!-- FIREBASE -->
+
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+
+<script>
+
 const firebaseConfig = {
-  apiKey: "AIzaSyCtXEaVUfNLDQbeskXw-3EJ9KXUDynoBv8",
+
+ apiKey: "AIzaSyCtXEaVUfNLDQbeskXw-3EJ9KXUDynoBv8",
   authDomain: "missioncalculusgame.firebaseapp.com",
   databaseURL: "https://missioncalculusgame-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "missioncalculusgame",
   storageBucket: "missioncalculusgame.firebasestorage.app",
   messagingSenderId: "674496394742",
   appId: "1:674496394742:web:66157f59baf2614a6e83d7"
-};
-firebase.initializeApp(firebaseConfig);
-const database = firebase.database();
-
-// ================= Game Variables =================
-let score=0,current=0;
-const correctSound=new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg");
-const wrongSound=new Audio("https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg");
-const winSound=new Audio("https://actions.google.com/sounds/v1/cartoon/concussive_hit_guitar_boing.ogg");
-
-// ================= Question Bank (20 contoh) =================
-const questions=[
-{question:"dy/dx = 4x , curve passes (1,5)", options:["y = 2x² + 3","y = 2x² + 5","y = 4x² + C","y = 2x + 3"], answer:1, hint:"Integrate 4x → y=2x² + C, pakai point (1,5)"},
-{question:"Evaluate ∫(2x) dx from 0 to 2", options:["4","8","2","6"], answer:0, hint:"∫2x dx = x², bandingkan dari 0 ke 2"},
-{question:"dy/dx = 3x² , curve passes (1,4)", options:["y = x³ + 3","y = x³ + 4","y = 3x³ + C","y = x² + C"], answer:0, hint:"∫3x² dx = x³ + C, pakai point (1,4)"},
-{question:"∫(x²) dx from 0 to 3", options:["9","27/3","9/3","3"], answer:2, hint:"∫x² dx = x³/3, dari 0 ke 3"},
-{question:"dy/dx = 2x+1, passes (0,2)", options:["y = x² + x +2","y = x² + x","y = x² +2","y = x² + x +1"], answer:0, hint:"Integrate 2x+1, gunakan point (0,2) untuk C"},
-{question:"∫(3x²+2) dx from 1 to 2", options:["5","7","6","8"], answer:3, hint:"∫3x² dx= x³, ∫2 dx=2x, evaluasi dari 1 ke 2"},
-{question:"dy/dx = x³ , curve passes (1,1)", options:["y = x⁴/4 + 3/4","y = x⁴/4 +1","y = x³ +1","y = x⁴/4 -1/4"], answer:1, hint:"∫x³ dx = x⁴/4 + C, pakai (1,1)"},
-{question:"∫(4x) dx from 0 to 2", options:["8","4","2","6"], answer:0, hint:"∫4x dx =2x² dari 0 ke 2"},
-{question:"dy/dx = 5 , curve passes (0,3)", options:["y=5x+3","y=5x","y=5x-3","y=3x+5"], answer:0, hint:"Integrate constant 5 → 5x + C, pakai (0,3)"},
-{question:"∫(2x+1) dx from 0 to 2", options:["4","6","5","3"], answer:2, hint:"∫2x dx = x², ∫1 dx = x, evaluasi 0–2"},
-{question:"dy/dx = 6x , curve passes (1,7)", options:["y=3x²+4","y=3x²+7","y=6x²+1","y=3x²+1"], answer:1, hint:"∫6x dx = 3x² + C, pakai (1,7)"},
-{question:"∫(x+2) dx from 0 to 3", options:["10.5","12","9","11.5"], answer:0, hint:"∫x dx = x²/2, ∫2 dx =2x, evaluasi 0–3"},
-{question:"dy/dx = 2 , curve passes (1,2)", options:["y=2x+0","y=2x+1","y=2x+2","y=2x+3"], answer:2, hint:"Integrate 2 → 2x + C, pakai (1,2)"},
-{question:"∫(x²+1) dx from 0 to 2", options:["10/3","8/3","6/3","4/3"], answer:1, hint:"∫x²= x³/3, ∫1= x evaluasi 0–2"},
-{question:"dy/dx = x , curve passes (2,3)", options:["y=x²/2 +1","y=x²/2 +3","y=x²/2 +2","y=x² +3"], answer:1, hint:"Integrate x → x²/2 + C, pakai (2,3)"},
-{question:"∫(3x+2) dx from 0 to 2", options:["8","10","6","12"], answer:1, hint:"∫3x dx=3x²/2, ∫2 dx=2x evaluasi 0–2"},
-{question:"dy/dx = x²+1 , curve passes (0,1)", options:["y=x³/3 + x +1","y=x³/3 +1","y=x³/3 + x","y=x³/3 +2"], answer:0, hint:"Integrate x²+1 → x³/3 + x + C, pakai (0,1)"},
-{question:"∫(4x+1) dx from 0 to 2", options:["10","12","8","11"], answer:0, hint:"∫4x dx=2x², ∫1 dx=x evaluasi 0–2"},
-{question:"dy/dx = 7x , curve passes (1,4)", options:["y=7x² + C","y=7x² +4","y=7x²+3","y=3.5x²+?"], answer:2, hint:"Integrate 7x = 7x²/2 +C, pakai point"},
-{question:"∫(5x²+3) dx from 0 to 2", options:["14","16","18","20"], answer:0, hint:"∫5x² dx=5x³/3, ∫3 dx=3x evaluasi 0–2"}
-];
-function shuffle(array){for(let i=array.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[array[i],array[j]]=[array[j],array[i]];}}
-shuffle(questions);
-
-// ================= Show Question =================
-function showQuestion(){
-  let q=questions[current];
-  document.getElementById("question").innerHTML=q.question;
-  let optionsHTML="";
-  q.options.forEach((opt,index)=>{optionsHTML+=`<button onclick="checkAnswer(${index})">${opt}</button>`;});
-  document.getElementById("options").innerHTML=optionsHTML;
-  document.getElementById("progress-bar").style.width=((current)/questions.length*100)+"%";
-}
-showQuestion();
-
-// ================= Check Answer =================
-function checkAnswer(i){
-  let q=questions[current];
-  if(i===q.answer){
-    score+=10;
-    correctSound.play();
-    document.getElementById("feedback").innerHTML="<span class='correct'>Betul! +10 XP</span>";
-    current++;
-  } else {
-    wrongSound.play();
-    document.getElementById("feedback").innerHTML="<span class='wrong'>Salah. Hint: "+q.hint+"</span>";
-  }
-  document.getElementById("score").innerHTML=score;
-  if(current<questions.length){setTimeout(showQuestion,1000);}else{endGame();}
 }
 
-// ================= End Game =================
-function endGame(){
-  let player=prompt("Masukkan nama anda");
-  saveScore(player,score);
-  document.getElementById("game").innerHTML="<h2>Game Tamat</h2><p>Score anda: "+score+"</p>";
-  winSound.play();
-}
+firebase.initializeApp(firebaseConfig)
 
-// ================= Firebase Leaderboard =================
+const db=firebase.database()
+
 function saveScore(name,score){
-  database.ref('leaderboard').push({name:name,score:score});
-  showBoard();
+
+db.ref("leaderboard").push({
+name:name,
+score:score
+})
+
 }
-function showBoard(){
-  database.ref('leaderboard').orderByChild('score').limitToLast(10).once('value',snapshot=>{
-    const boardDiv=document.getElementById("leaderboard");boardDiv.innerHTML="";
-    const scores=[];
-    snapshot.forEach(childSnap=>{scores.push(childSnap.val());});
-    scores.sort((a,b)=>b.score-a.score);
-    scores.forEach((p,i)=>{boardDiv.innerHTML+=`<div>${i+1}. ${p.name} - ${p.score} XP</div>`;});
-  });
+
+function loadLeaderboard(){
+
+db.ref("leaderboard").once("value",function(snapshot){
+
+let data=snapshot.val()
+let html=""
+
+for(let id in data){
+
+html+=data[id].name+" : "+data[id].score+"<br>"
+
 }
-showBoard();
+
+document.getElementById("leaderboard").innerHTML=html
+
+})
+
+}
+
 </script>
 
 </body>
